@@ -369,6 +369,7 @@ function viewSettings() {
     <div class="field"><label>Current password</label><input class="input" id="pwCur" type="password" autocomplete="current-password"></div>
     <div class="field"><label>New password (min 8 characters)</label><input class="input" id="pwNew" type="password" autocomplete="new-password"></div>
     <button class="btn btn-primary">Update password</button></form>
+  ${me.isAdmin ? '<div class="panel"><h3 class="sec-title">Admin tools</h3><p class="muted small" style="margin-bottom:12px">Help a customer who forgot their password.</p><a class="btn btn-primary" href="admin.html">Reset a user\'s password</a></div>' : ''}
   <div class="panel"><button class="btn btn-danger" data-act="logout">Log out</button></div>`;
 }
 

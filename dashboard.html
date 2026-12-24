@@ -595,7 +595,7 @@ const acts = {
   async addMoney() {
     const k = await promptModal(
       `<h3>Add money</h3>
-       ${Object.entries(ADD_METHODS).map(([key, m]) => `<button class="method" data-m="${key}"><span class="ic">${m.icon}</span><span><b>${esc(m.title)}</b><small>${esc(m.sub)}</small></span></button>`).join('')}
+       ${Object.entries(ADD_METHODS).filter(([key]) => key !== 'check' || me.isAdmin).map(([key, m]) => `<button class="method" data-m="${key}"><span class="ic">${m.icon}</span><span><b>${esc(m.title)}</b><small>${esc(m.sub)}</small></span></button>`).join('')}
        <div class="modal-actions"><button class="btn" data-cancel>Cancel</button></div>`,
       (m, done) => { $$('.method', m).forEach(b => b.onclick = () => done(b.dataset.m)); });
     if (!k) return;

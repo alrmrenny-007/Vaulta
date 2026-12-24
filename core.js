@@ -273,7 +273,8 @@ async function post(q, userId, type, amount, m, now) {
 /* ============================== response shapes ============================== */
 const publicUser = u => ({
   id: u.id, name: u.name, email: u.email, phone: u.phone, accountNumber: u.account_number,
-  nickname: u.nickname, theme: u.theme, balance: Number(u.balance), hasPin: !!u.pin_hash, createdAt: Number(u.created_at)
+  nickname: u.nickname, theme: u.theme, balance: Number(u.balance), hasPin: !!u.pin_hash, createdAt: Number(u.created_at),
+  isAdmin: isAdmin(u)
 });
 const publicTx = r => ({
   id: r.id, seq: Number(r.seq), type: r.type, category: r.category, amount: Number(r.amount),

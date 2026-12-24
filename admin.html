@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin | Vaulta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .tmp{margin-top:18px;padding:16px;border:1px dashed var(--accent);border-radius:14px;text-align:center}
+  .tmp code{display:block;font-size:1.5rem;font-weight:700;letter-spacing:.12em;margin:8px 0 12px;word-break:break-all;user-select:all}
+  .tmp .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .note{font-size:.85rem;color:var(--muted);margin-top:12px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="blobs"><i></i><i></i><i></i></div>
+<div class="auth-wrap">
+  <aside class="auth-side">
+    <a class="logo" href="/">Vault<span>a</span></a>
+    <div>
+      <h2>Admin tools</h2>
+      <p>Help a customer who cannot log in.</p>
+    </div>
+    <small style="color:var(--muted)">&copy; 2026 Vaulta</small>
+  </aside>
+
+  <main class="auth-main">
+    <form class="card" id="resetForm" novalidate>
+      <h1>Reset a password</h1>
+      <p class="sub">Enter the user's email or account number. You will get a temporary password to send them.</p>
+      <div id="alert" class="alert"></div>
+
+      <div class="field">
+        <label for="who">Email or account number</label>
+        <input class="input" id="who" autocomplete="off" autocapitalize="none" required>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">Reset password</button>
+
+      <div class="tmp" id="result" hidden>
+        <small id="forWho" class="muted"></small>
+        <code id="temp"></code>
+        <div class="btns"><button type="button" class="btn" id="copy">Copy password</button></div>
+        <p class="note">This is shown only once. Send it to the user privately. They must log in with it, then change it in <b>Settings &rarr; Password</b>. They were signed out everywhere.</p>
+      </div>
+      <p class="switch"><a href="dashboard.html">&larr; Back to dashboard</a></p>
+    </form>
+  </main>
+</div>
+
+<script src="app.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+// admins only: everyone else goes back to the dashboard (the server checks this too)
+API.get('/me').then(r => {
+  if (!r.ok) return location.replace('login.html');
+  if (!r.user.isAdmin) location.replace('dashboard.html');
+});
+
+$('resetForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const alertEl = $('alert'), btn = e.target.querySelector('button[type=submit]'), who = $('who').value.trim();
+  $('result').hidden = true;
+  if (!who) return showAlert(alertEl, 'err', "Enter the user's email or account number.");
+  if (!confirm('Reset the password for ' + who + '? They will be signed out everywhere.')) return;
+  btn.disabled = true; btn.textContent = 'Resetting...';
+  const r = await API.post('/admin/reset-password', { identifier: who });
+  btn.disabled = false; btn.textContent = 'Reset password';
+  if (!r.ok) return showAlert(alertEl, 'err', r.msg);
+  alertEl.className = 'alert';
+  $('forWho').textContent = 'New temporary password for ' + r.name + ' (' + r.email + ')';
+  $('temp').textContent = r.tempPassword; $('result').hidden = false; $('who').value = '';
+});
+
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('temp').textContent); $('copy').textContent = 'Copied'; }
+  catch (e) { $('copy').textContent = 'Press and hold the password to copy'; }
+  setTimeout(() => { $('copy').textContent = 'Copy password'; }, 2500);
+});
+</script>
+</body>
+</html>

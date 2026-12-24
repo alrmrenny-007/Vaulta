@@ -31,6 +31,7 @@ const ROUTES = [
   ['PATCH', '/api/me/account', { fn: account.updateAccount, auth: true, body: true }],
   ['POST', '/api/me/pin', { fn: account.setPin, auth: true, body: true }],
   ['POST', '/api/me/password', { fn: account.changePassword, auth: true, body: true }],
+  ['POST', '/api/admin/reset-password', { fn: account.adminResetPassword, auth: true, body: true }],
   ['GET', '/api/account/check', { fn: account.acctCheck, auth: 'optional' }],
   ['GET', '/api/account/random', { fn: account.acctRandom }],
   ['GET', '/api/account/suggest', { fn: account.acctSuggest }],

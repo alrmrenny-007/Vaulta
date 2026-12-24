@@ -1,7 +1,7 @@
 'use strict';
 const crypto = require('crypto');
 const { C, MIN, HOUR, DAY, v, fail, err, query, tx, rl, hashSecret, verifySecret, lockUser, checkPin, spentSince,
-  rndDigits, publicUser, publicTx, publicCard, publicConfig } = require('./core');
+  rndDigits, isAdmin, publicUser, publicTx, publicCard, publicConfig } = require('./core');
 
 const TX_PAGE = 200;
 
@@ -83,6 +83,22 @@ async function changePassword(ctx) {
   await query('UPDATE users SET pass_hash=$1 WHERE id=$2', [await hashSecret(next), ctx.user.id]);
   await query('DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2', [ctx.user.id, ctx.sessionHash]);   // sign out everywhere else
   return { status: 200, body: { ok: true } };
+}
+
+/* ---------------- admin: help a user who forgot their password ---------------- */
+const TEMP_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';   // no look-alike characters
+async function adminResetPassword(ctx) {
+  if (!isAdmin(ctx.user)) fail(403, 'You do not have access to this.', 'FORBIDDEN');
+  const idv = typeof ctx.body.identifier === 'string' ? ctx.body.identifier.trim().toLowerCase() : '';
+  if (!idv || idv.length > 254) fail(400, 'Enter the email or account number of the user.');
+  await rl.limit('adminpw:' + ctx.user.id, 30, HOUR, ctx.now);
+  const u = (await query('SELECT id, name, email, account_number FROM users WHERE email=$1 OR account_number=$1 LIMIT 1', [idv])).rows[0];
+  if (!u) return err(404, 'No account found with that email or account number.', 'NOT_FOUND');
+  const temp = Array.from({ length: 12 }, () => TEMP_CHARS[crypto.randomInt(TEMP_CHARS.length)]).join('');
+  await query('UPDATE users SET pass_hash=$1 WHERE id=$2', [await hashSecret(temp), u.id]);
+  await query('DELETE FROM sessions WHERE user_id=$1', [u.id]);                      // signs them out everywhere
+  await rl.clear('login:id:' + u.email.toLowerCase()); await rl.clear('login:id:' + u.account_number);   // lift any login lockout
+  return { status: 200, body: { ok: true, name: u.name, email: u.email, tempPassword: temp } };
 }
 
 /* ---------------- account number tools (used by sign up + settings) ---------------- */
@@ -186,5 +202,5 @@ async function exportTransactions(ctx) {
   };
 }
 
-module.exports = { me, updateProfile, updateAccount, setPin, changePassword, acctCheck, acctRandom, acctSuggest,
+module.exports = { me, updateProfile, updateAccount, setPin, changePassword, adminResetPassword, acctCheck, acctRandom, acctSuggest,
   lookup, addBeneficiary, removeBeneficiary, listTransactions, exportTransactions };

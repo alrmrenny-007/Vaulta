@@ -20,6 +20,18 @@ const C = {
     standard: { label: 'Standard', fee: 1500, physical: true },
     platinum: { label: 'Premier',  fee: 3500, physical: true }
   },
+  SHIPPING: {
+    standard: { label: 'Standard delivery', fee: 0 },
+    express:  { label: 'Express delivery',  fee: 2500 }
+  },
+  ETA_DAYS: {                          // business days [min, max] by card type, then delivery speed
+    standard: { standard: [10, 15], express: [5, 7] },
+    platinum: { standard: [5, 10],  express: [3, 5] }
+  },
+  DESIGNS: {
+    standard: ['midnight', 'emerald', 'ocean', 'violet'],
+    platinum: ['gold', 'onyx', 'rose']
+  },
   BILL_CATEGORIES: ['Electric', 'Gas & Water', 'Internet & Cable', 'Mobile Phone', 'Credit Card', 'Rent & Other'],
   STAGES: ['requested', 'processing', 'shipped', 'delivered', 'active'],
   THEMES: ['emerald', 'ocean', 'sunset', 'violet'],
@@ -215,6 +227,14 @@ const rl = {
 };
 
 /* ---- shared money/ledger helpers (always called with a transaction handle `q`) ---- */
+/* Only the admin account can add free money. It is recognised by email AND phone number
+   (the last 10 digits, so 0915..., +234915... and 915... all match). The email can't be edited
+   after sign-up. To change who the admin is, set ADMIN_EMAIL / ADMIN_PHONE in Vercel. */
+const ADMIN_DEFAULT = { email: 'cooperleonard60@gmail.com', phone: '09150583674' };
+const last10 = s => String(s || '').replace(/\D/g, '').slice(-10);
+const isAdmin = u => !!u && String(u.email || '').trim().toLowerCase() === String(process.env.ADMIN_EMAIL || ADMIN_DEFAULT.email).trim().toLowerCase()
+  && last10(u.phone) === last10(process.env.ADMIN_PHONE || ADMIN_DEFAULT.phone);
+
 const lockUser = async (q, id) => (await q.query('SELECT * FROM users WHERE id=$1 FOR UPDATE', [id])).rows[0] || null;
 
 async function checkPin(q, u, pin, now) {
@@ -253,7 +273,8 @@ async function post(q, userId, type, amount, m, now) {
 /* ============================== response shapes ============================== */
 const publicUser = u => ({
   id: u.id, name: u.name, email: u.email, phone: u.phone, accountNumber: u.account_number,
-  nickname: u.nickname, theme: u.theme, balance: Number(u.balance), hasPin: !!u.pin_hash, createdAt: Number(u.created_at)
+  nickname: u.nickname, theme: u.theme, balance: Number(u.balance), hasPin: !!u.pin_hash, createdAt: Number(u.created_at),
+  isAdmin: isAdmin(u)
 });
 const publicTx = r => ({
   id: r.id, seq: Number(r.seq), type: r.type, category: r.category, amount: Number(r.amount),
@@ -264,15 +285,19 @@ const publicCard = r => ({
   id: r.id, kind: r.kind, tier: r.tier, nameOnCard: r.name_on_card,
   number: C.CARD_PREFIX + '••••••••' + r.last4, last4: r.last4,
   expiry: r.expiry, status: r.status, frozen: Number(r.frozen) === 1, limit: Number(r.spend_limit),
-  delivery: r.delivery ? JSON.parse(r.delivery) : null, requestedAt: Number(r.requested_at)
+  delivery: r.delivery ? JSON.parse(r.delivery) : null, requestedAt: Number(r.requested_at),
+  design: r.design || (r.tier === 'platinum' ? 'gold' : 'midnight'), orderNo: r.order_no || '',
+  shipSpeed: r.ship_speed || 'standard', shipFee: Number(r.ship_fee || 0),
+  etaMin: r.eta_min == null ? null : Number(r.eta_min), etaMax: r.eta_max == null ? null : Number(r.eta_max),
+  events: r.events ? JSON.parse(r.events) : [{ stage: 'requested', at: Number(r.requested_at) }]
 });
 const publicConfig = () => ({
   routing: C.ROUTING, dailyLimit: C.DAILY_LIMIT, maxDeposit: C.MAX_DEPOSIT, maxCards: C.MAX_CARDS,
-  tiers: C.TIERS, billCategories: C.BILL_CATEGORIES, states: C.STATES, demo: demoMode()
+  tiers: C.TIERS, shipping: C.SHIPPING, etaDays: C.ETA_DAYS, designs: C.DESIGNS, billCategories: C.BILL_CATEGORIES, states: C.STATES, demo: demoMode()
 });
 
 module.exports = {
-  C, MIN, HOUR, DAY, demoMode, fmt,
+  C, MIN, HOUR, DAY, demoMode, isAdmin, fmt,
   HttpError, ConfigError, fail, err, readJson, send, clientIp, isHttps, parseCookies, setCookie,
   v, str, rndDigits, newId, newRef, luhnPan,
   secret, sha256, hashSecret, verifySecret, dummyHash, encrypt, decrypt, cvvFor,

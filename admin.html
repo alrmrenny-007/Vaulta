@@ -30,21 +30,22 @@
 
   <main class="auth-main">
     <form class="card" id="resetForm" novalidate>
-      <h1>Reset a password</h1>
-      <p class="sub">Enter the user's email or account number. You will get a temporary password to send them.</p>
+      <h1>Help a customer</h1>
+      <p class="sub">Enter the user's email or account number, then choose what to reset.</p>
       <div id="alert" class="alert"></div>
 
       <div class="field">
         <label for="who">Email or account number</label>
         <input class="input" id="who" autocomplete="off" autocapitalize="none" required>
       </div>
-      <button class="btn btn-primary btn-block" type="submit">Reset password</button>
+      <button class="btn btn-primary btn-block" type="button" id="btnPw">Reset password</button>
+      <button class="btn btn-block" type="button" id="btnPin" style="margin-top:10px">Reset PIN</button>
 
       <div class="tmp" id="result" hidden>
         <small id="forWho" class="muted"></small>
         <code id="temp"></code>
         <div class="btns"><button type="button" class="btn" id="copy">Copy password</button></div>
-        <p class="note">This is shown only once. Send it to the user privately. They must log in with it, then change it in <b>Settings &rarr; Password</b>. They were signed out everywhere.</p>
+        <p class="note" id="resultNote">This is shown only once. Send it to the user privately. They must log in with it, then change it in <b>Settings &rarr; Password</b>. They were signed out everywhere.</p>
       </div>
       <p class="switch"><a href="dashboard.html">&larr; Back to dashboard</a></p>
     </form>
@@ -61,20 +62,31 @@ API.get('/me').then(r => {
   if (!r.user.isAdmin) location.replace('dashboard.html');
 });
 
-$('resetForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const alertEl = $('alert'), btn = e.target.querySelector('button[type=submit]'), who = $('who').value.trim();
+$('resetForm').addEventListener('submit', e => e.preventDefault());
+async function run(kind) {
+  const alertEl = $('alert'), who = $('who').value.trim(), btns = [$('btnPw'), $('btnPin')];
   $('result').hidden = true;
   if (!who) return showAlert(alertEl, 'err', "Enter the user's email or account number.");
-  if (!confirm('Reset the password for ' + who + '? They will be signed out everywhere.')) return;
-  btn.disabled = true; btn.textContent = 'Resetting...';
-  const r = await API.post('/admin/reset-password', { identifier: who });
-  btn.disabled = false; btn.textContent = 'Reset password';
+  const what = kind === 'pin' ? 'PIN' : 'password';
+  if (!confirm('Reset the ' + what + ' for ' + who + '?' + (kind === 'pw' ? ' They will be signed out everywhere.' : ' They will need to create a new PIN.'))) return;
+  btns.forEach(b => { b.disabled = true; });
+  const r = await API.post(kind === 'pin' ? '/admin/reset-pin' : '/admin/reset-password', { identifier: who });
+  btns.forEach(b => { b.disabled = false; });
   if (!r.ok) return showAlert(alertEl, 'err', r.msg);
-  alertEl.className = 'alert';
-  $('forWho').textContent = 'New temporary password for ' + r.name + ' (' + r.email + ')';
-  $('temp').textContent = r.tempPassword; $('result').hidden = false; $('who').value = '';
-});
+  alertEl.className = 'alert'; $('who').value = '';
+  if (kind === 'pin') {
+    $('forWho').textContent = 'PIN reset for ' + r.name + ' (' + r.email + ')';
+    $('temp').textContent = 'PIN cleared'; $('copy').style.display = 'none';
+    $('resultNote').innerHTML = 'Tell them to log in and create a new PIN in <b>Settings &rarr; Create transaction PIN</b>. It will also ask them the next time they send money. Until then they cannot make payments.';
+  } else {
+    $('forWho').textContent = 'New temporary password for ' + r.name + ' (' + r.email + ')';
+    $('temp').textContent = r.tempPassword; $('copy').style.display = '';
+    $('resultNote').innerHTML = 'This is shown only once. Send it to the user privately. They must log in with it, then change it in <b>Settings &rarr; Password</b>. They were signed out everywhere.';
+  }
+  $('result').hidden = false;
+}
+$('btnPw').addEventListener('click', () => run('pw'));
+$('btnPin').addEventListener('click', () => run('pin'));
 
 $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('temp').textContent); $('copy').textContent = 'Copied'; }

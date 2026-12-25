@@ -101,6 +101,18 @@ async function adminResetPassword(ctx) {
   return { status: 200, body: { ok: true, name: u.name, email: u.email, tempPassword: temp } };
 }
 
+async function adminResetPin(ctx) {
+  if (!isAdmin(ctx.user)) fail(403, 'You do not have access to this.', 'FORBIDDEN');
+  const idv = typeof ctx.body.identifier === 'string' ? ctx.body.identifier.trim().toLowerCase() : '';
+  if (!idv || idv.length > 254) fail(400, 'Enter the email or account number of the user.');
+  await rl.limit('adminpin:' + ctx.user.id, 30, HOUR, ctx.now);
+  const u = (await query('SELECT id, name, email FROM users WHERE email=$1 OR account_number=$1 LIMIT 1', [idv])).rows[0];
+  if (!u) return err(404, 'No account found with that email or account number.', 'NOT_FOUND');
+  // removes the PIN and any lockout; the user creates a new one next time they need it
+  await query('UPDATE users SET pin_hash=NULL, pin_fails=0, pin_lock_count=0, pin_lock_until=0 WHERE id=$1', [u.id]);
+  return { status: 200, body: { ok: true, name: u.name, email: u.email } };
+}
+
 /* ---------------- account number tools (used by sign up + settings) ---------------- */
 async function acctCheck(ctx) {
   await rl.limit('acct:' + ctx.ip, 120, 10 * MIN, ctx.now);
@@ -202,5 +214,5 @@ async function exportTransactions(ctx) {
   };
 }
 
-module.exports = { me, updateProfile, updateAccount, setPin, changePassword, adminResetPassword, acctCheck, acctRandom, acctSuggest,
+module.exports = { me, updateProfile, updateAccount, setPin, changePassword, adminResetPassword, adminResetPin, acctCheck, acctRandom, acctSuggest,
   lookup, addBeneficiary, removeBeneficiary, listTransactions, exportTransactions };
